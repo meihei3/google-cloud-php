@@ -88,6 +88,21 @@ class CachedKeySetTest extends TestCase
         $cachedKeySet['bar'];
     }
 
+    public function testUnsupportedOkpSubtypeThrowsOutOfBoundsException()
+    {
+        $this->expectException(OutOfBoundsException::class);
+        $this->expectExceptionMessage('Key ID not found');
+
+        $cachedKeySet = new CachedKeySet(
+            $this->testJwksUri,
+            $this->getMockHttpClient('{"keys": [{"kid":"foo","kty":"OKP","alg":"ECDH-ES","crv":"X25519","x":"foo"}]}'),
+            $this->getMockHttpFactory(),
+            $this->getMockEmptyCache()
+        );
+
+        $cachedKeySet['foo'];
+    }
+
     public function testInvalidHttpResponseThrowsException()
     {
         $this->expectException(\UnexpectedValueException::class);

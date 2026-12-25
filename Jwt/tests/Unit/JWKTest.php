@@ -190,6 +190,49 @@ class JWKTest extends TestCase
     }
 
     /**
+     * @dataProvider provideUnsupportedOkpSubtypes
+     */
+    public function testParseJwkKeySetWithValidButUnsupportedOkpSubtypeDoesNotThrowException(string $crv)
+    {
+        $jwkSet = json_decode(
+            file_get_contents(__DIR__ . '/data/ed25519-jwkset.json'),
+            true
+        );
+        // Put the unsupported key first, to ensure the keys after it are still parsed
+        array_unshift($jwkSet['keys'], [
+            'kid' => 'unsupported-okp-subtype',
+            'kty' => 'OKP',
+            'alg' => 'ECDH-ES',
+            'crv' => $crv,
+            'x' => 'hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo',
+        ]);
+
+        $keys = JWK::parseKeySet($jwkSet);
+
+        $this->assertSame(['jwk1'], array_keys($keys));
+    }
+
+    public function provideUnsupportedOkpSubtypes()
+    {
+        return [['X25519'], ['X448'], ['Ed448']];
+    }
+
+    public function testParseJwkKeySetWithInvalidOkpSubtypeThrowsException()
+    {
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('Unrecognised or unsupported OKP key subtype');
+
+        $jwkSet = json_decode(
+            file_get_contents(__DIR__ . '/data/ed25519-jwkset.json'),
+            true
+        );
+
+        $jwkSet['keys'][0]['crv'] = 'invalid-subtype';
+
+        JWK::parseKeySet($jwkSet);
+    }
+
+    /**
      * @depends testParseJwkKeySet
      */
     public function testDecodeByJwkKeySetTokenExpired()

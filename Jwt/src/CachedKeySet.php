@@ -103,7 +103,12 @@ class CachedKeySet implements ArrayAccess
         if (!$this->keyIdExists($keyId)) {
             throw new OutOfBoundsException('Key ID not found');
         }
-        return JWK::parseKey($this->keySet[$keyId], $this->defaultAlg);
+        $key = JWK::parseKey($this->keySet[$keyId], $this->defaultAlg);
+        if (null === $key) {
+            // Unsupported keys are skipped by JWK::parseKeySet, so treat them as missing here as well
+            throw new OutOfBoundsException('Key ID not found');
+        }
+        return $key;
     }
 
     /**

@@ -179,7 +179,10 @@ class JWK
                 }
 
                 if (empty(self::OKP_SUBTYPES[$jwk['crv']])) {
-                    throw new DomainException('Unrecognised or unsupported OKP key subtype');
+                    if (!\in_array($jwk['crv'], self::KNOWN_UNSUPPORTED_EC_CURVES, true)) {
+                        throw new DomainException('Unrecognised or unsupported OKP key subtype');
+                    }
+                    return null;
                 }
 
                 if (empty($jwk['x'])) {
