@@ -400,6 +400,7 @@ try {
 } catch (DomainException $e) {
     // provided algorithm is unsupported OR
     // provided key is invalid OR
+    // provided key ID refers to an unsupported key in a CachedKeySet OR
     // unknown error thrown in openSSL or libsodium OR
     // libsodium is required but not available.
 } catch (SignatureInvalidException $e) {

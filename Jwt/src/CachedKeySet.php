@@ -3,6 +3,7 @@
 namespace Firebase\JWT;
 
 use ArrayAccess;
+use DomainException;
 use InvalidArgumentException;
 use LogicException;
 use OutOfBoundsException;
@@ -97,13 +98,20 @@ class CachedKeySet implements ArrayAccess
     /**
      * @param string $keyId
      * @return Key
+     *
+     * @throws OutOfBoundsException Key ID was not found in the JWK Set
+     * @throws DomainException      Key type or curve is not supported
      */
     public function offsetGet($keyId): Key
     {
         if (!$this->keyIdExists($keyId)) {
             throw new OutOfBoundsException('Key ID not found');
         }
-        return JWK::parseKey($this->keySet[$keyId], $this->defaultAlg);
+        $key = JWK::parseKey($this->keySet[$keyId], $this->defaultAlg);
+        if (null === $key) {
+            throw new DomainException('Key ID refers to an unsupported key type or curve');
+        }
+        return $key;
     }
 
     /**
