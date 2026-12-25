@@ -715,8 +715,10 @@ class JWT
      *
      * @throws DomainException Provided key is too short
      */
-    private static function validateHmacKeyLength(string $key, string $algorithm): void
-    {
+    private static function validateHmacKeyLength(
+        #[\SensitiveParameter] string $key,
+        string $algorithm
+    ): void {
         $keyLength = \strlen($key) * 8;
         $minKeyLength = (int) \str_replace('SHA', '', $algorithm);
         if ($keyLength < $minKeyLength) {
