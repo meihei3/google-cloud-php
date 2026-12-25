@@ -2,6 +2,7 @@
 
 namespace Firebase\JWT;
 
+use DomainException;
 use LogicException;
 use OutOfBoundsException;
 use PHPUnit\Framework\TestCase;
@@ -88,19 +89,32 @@ class CachedKeySetTest extends TestCase
         $cachedKeySet['bar'];
     }
 
-    public function testUnsupportedOkpSubtypeThrowsOutOfBoundsException()
+    /**
+     * @dataProvider provideUnsupportedKeys
+     */
+    public function testUnsupportedKeyThrowsException(array $jwk)
     {
-        $this->expectException(OutOfBoundsException::class);
-        $this->expectExceptionMessage('Key ID not found');
-
         $cachedKeySet = new CachedKeySet(
             $this->testJwksUri,
-            $this->getMockHttpClient('{"keys": [{"kid":"foo","kty":"OKP","alg":"ECDH-ES","crv":"X25519","x":"foo"}]}'),
+            $this->getMockHttpClient(json_encode(['keys' => [['kid' => 'foo'] + $jwk]])),
             $this->getMockHttpFactory(),
             $this->getMockEmptyCache()
         );
+        $jwt = JWT::encode(['sub' => 'foo'], str_repeat('a', 32), 'HS256', 'foo');
 
-        $cachedKeySet['foo'];
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('Key ID refers to an unsupported key type or curve');
+
+        JWT::decode($jwt, $cachedKeySet);
+    }
+
+    public function provideUnsupportedKeys()
+    {
+        return [
+            'unknown kty' => [['kty' => 'unknown', 'alg' => 'foo']],
+            'P-521 curve' => [['kty' => 'EC', 'crv' => 'P-521', 'alg' => 'ES512', 'x' => 'x', 'y' => 'y']],
+            'X25519 subtype' => [['kty' => 'OKP', 'crv' => 'X25519', 'alg' => 'ECDH-ES', 'x' => 'x']],
+        ];
     }
 
     public function testInvalidHttpResponseThrowsException()
