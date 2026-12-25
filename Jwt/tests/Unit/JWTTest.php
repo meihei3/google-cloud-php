@@ -984,6 +984,53 @@ class JWTTest extends TestCase
         ];
     }
 
+    /**
+     * @requires PHP 8.2
+     */
+    public function testShortHmacKeyIsRedactedFromStackTraceOnEncode(): void
+    {
+        $this->assertHmacKeyIsRedactedFromStackTrace(
+            fn () => JWT::encode(['message' => 'abc'], 'dummy-short-key', 'HS256')
+        );
+    }
+
+    /**
+     * @requires PHP 8.2
+     */
+    public function testShortHmacKeyIsRedactedFromStackTraceOnDecode(): void
+    {
+        $encoded = JWT::encode(['message' => 'abc'], $this->hmacKey->getKeyMaterial(), 'HS256');
+        $key = new Key('dummy-short-key', 'HS256');
+
+        $this->assertHmacKeyIsRedactedFromStackTrace(fn () => JWT::decode($encoded, $key));
+    }
+
+    private function assertHmacKeyIsRedactedFromStackTrace(callable $callback): void
+    {
+        // Ensure arguments are recorded in stack traces, regardless of php.ini
+        $ignoreArgs = ini_set('zend.exception_ignore_args', '0');
+        try {
+            $callback();
+            $this->fail('Expected a DomainException to be thrown');
+        } catch (DomainException $e) {
+            $this->assertSame('Provided key is too short', $e->getMessage());
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $ignoreArgs);
+        }
+
+        $frames = array_values(array_filter(
+            $e->getTrace(),
+            fn (array $frame) => ($frame['class'] ?? null) === JWT::class
+        ));
+        $this->assertSame('validateHmacKeyLength', $frames[0]['function']);
+        $this->assertInstanceOf(\SensitiveParameterValue::class, $frames[0]['args'][0]);
+
+        // The key must not be exposed by any other JWT method in the call stack
+        foreach ($frames as $frame) {
+            $this->assertNotContains('dummy-short-key', $frame['args']);
+        }
+    }
+
     private function generateHmac256(): Key
     {
         return new Key(random_bytes(32), 'HS256');
